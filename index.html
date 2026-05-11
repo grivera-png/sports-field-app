@@ -1,0 +1,1153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no"/>
+  <title>Sports Field App</title>
+  <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <style>
+    *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+    body{background:#0a0a0a;width:100vw;height:100dvh;overflow:hidden;
+      font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
+      -webkit-tap-highlight-color:transparent;touch-action:manipulation}
+    #root{width:100%;height:100%;position:relative;overflow:hidden}
+
+    /* ── field ── */
+    .field-wrap{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}
+    .field-wrap svg{max-width:100%;max-height:100%;display:block}
+
+    /* ── overlays ── */
+    .overlay{position:absolute;pointer-events:none}
+
+    /* ── sport badge ── */
+    .sport-badge{position:absolute;top:16px;left:50%;transform:translateX(-50%);
+      background:rgba(0,0,0,0.52);color:rgba(255,255,255,0.85);font-size:10px;
+      font-weight:700;letter-spacing:.14em;text-transform:uppercase;padding:5px 14px;
+      border-radius:20px;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+      pointer-events:none;white-space:nowrap;z-index:5}
+
+    /* ── mode bar ── */
+    .mode-bar{position:absolute;top:16px;right:14px;display:flex;flex-direction:column;
+      gap:6px;z-index:15}
+    .mode-icon-btn{width:38px;height:38px;border-radius:50%;border:1px solid rgba(255,255,255,0.13);
+      background:rgba(18,18,20,0.88);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+      display:flex;align-items:center;justify-content:center;font-size:16px;cursor:pointer;
+      transition:all .18s;box-shadow:0 4px 14px rgba(0,0,0,0.4)}
+    .mode-icon-btn.active{background:white;border-color:white}
+    .mode-icon-btn span{pointer-events:none}
+
+    /* ── position markers ── */
+    .pos-token{position:absolute;transform:translate(-50%,-50%);pointer-events:all;
+      display:flex;align-items:center;justify-content:center;cursor:pointer;
+      transition:transform .15s}
+    .pos-token:active{transform:translate(-50%,-50%) scale(0.9)}
+    .pos-marker{width:40px;height:40px;border-radius:50%;border:2.5px dashed rgba(255,255,255,0.7);
+      background:rgba(0,0,0,0.35);display:flex;align-items:center;justify-content:center;
+      font-size:9px;font-weight:800;color:rgba(255,255,255,0.8);letter-spacing:.04em;
+      text-transform:uppercase;backdrop-filter:blur(4px)}
+    .pos-marker.assigned{border-style:solid;border-color:white;background:rgba(20,20,20,0.9)}
+    .pos-marker .jersey-num{font-size:14px;font-weight:900;line-height:1}
+    .pos-marker .pos-lbl{font-size:7px;font-weight:700;opacity:.7;margin-top:1px}
+
+    /* ── draw canvas ── */
+    .draw-canvas{position:absolute;touch-action:none;cursor:crosshair}
+
+    /* ── draw toolbar ── */
+    .draw-toolbar{position:absolute;bottom:110px;left:50%;transform:translateX(-50%);
+      display:flex;align-items:center;gap:6px;background:rgba(16,16,18,0.94);
+      border:1px solid rgba(255,255,255,0.1);border-radius:50px;padding:8px 12px;
+      backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
+      box-shadow:0 8px 28px rgba(0,0,0,0.6);z-index:25;pointer-events:all}
+    .draw-color{width:24px;height:24px;border-radius:50%;cursor:pointer;
+      border:2px solid transparent;transition:border-color .15s,transform .15s}
+    .draw-color:active{transform:scale(0.85)}
+    .draw-color.sel{border-color:white;transform:scale(1.15)}
+    .draw-sep{width:1px;height:22px;background:rgba(255,255,255,0.12);margin:0 2px}
+    .draw-tool-btn{padding:5px 10px;border-radius:20px;border:1px solid rgba(255,255,255,0.15);
+      background:rgba(255,255,255,0.07);color:rgba(255,255,255,0.75);font-size:11px;
+      font-weight:600;cursor:pointer;white-space:nowrap;transition:all .15s}
+    .draw-tool-btn:active,.draw-tool-btn.active{background:rgba(255,255,255,0.18)}
+    .draw-tool-btn.run{background:#4ade80;color:#0a1a0a;border-color:#4ade80;font-weight:700}
+    .draw-tool-btn.run:active{background:#22c55e}
+
+    /* ── score overlay ── */
+    .score-overlay{position:absolute;top:16px;left:50%;transform:translateX(-50%);
+      background:rgba(14,14,16,0.94);border:1px solid rgba(255,255,255,0.1);border-radius:20px;
+      backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
+      box-shadow:0 8px 28px rgba(0,0,0,0.6);z-index:25;pointer-events:all;
+      display:flex;align-items:center;gap:0;overflow:hidden;min-width:280px}
+    .score-team{flex:1;display:flex;flex-direction:column;align-items:center;padding:12px 16px;gap:4px}
+    .score-team-name{font-size:10px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;
+      color:rgba(255,255,255,0.5)}
+    .score-num{font-size:38px;font-weight:900;color:white;line-height:1}
+    .score-btns{display:flex;gap:6px;margin-top:2px}
+    .score-btn{padding:3px 10px;border-radius:12px;border:1px solid rgba(255,255,255,0.15);
+      background:rgba(255,255,255,0.08);color:rgba(255,255,255,0.8);font-size:11px;font-weight:700;
+      cursor:pointer;transition:background .12s}
+    .score-btn:active{background:rgba(255,255,255,0.22)}
+    .score-btn.minus{color:rgba(255,100,100,0.9)}
+    .score-divider{width:1px;background:rgba(255,255,255,0.08);align-self:stretch}
+    .score-center{display:flex;flex-direction:column;align-items:center;justify-content:center;
+      padding:0 12px;gap:4px}
+    .score-period{font-size:10px;font-weight:700;color:rgba(255,255,255,0.4);
+      letter-spacing:.08em;text-transform:uppercase}
+    .score-period-num{font-size:18px;font-weight:900;color:rgba(255,255,255,0.6)}
+    .score-period-btns{display:flex;gap:4px}
+    .score-reset{margin-top:4px;font-size:9px;color:rgba(255,100,100,0.6);cursor:pointer;
+      letter-spacing:.08em;text-transform:uppercase;font-weight:700}
+
+    /* ── player assign modal ── */
+    .modal-backdrop{position:fixed;inset:0;background:rgba(0,0,0,0.6);z-index:50;
+      display:flex;align-items:flex-end;justify-content:center}
+    .modal-sheet{width:100%;max-width:480px;background:#141416;border-top-left-radius:24px;
+      border-top-right-radius:24px;border:1px solid rgba(255,255,255,0.1);border-bottom:none;
+      padding:0 0 env(safe-area-inset-bottom,16px);max-height:70dvh;
+      display:flex;flex-direction:column;animation:slideUp .25s ease}
+    @keyframes slideUp{from{transform:translateY(100%)}to{transform:translateY(0)}}
+    .modal-handle{display:flex;justify-content:center;padding:12px 0 6px}
+    .modal-handle span{width:36px;height:4px;background:rgba(255,255,255,0.18);border-radius:2px}
+    .modal-title{font-size:13px;font-weight:700;color:rgba(255,255,255,0.55);
+      letter-spacing:.1em;text-transform:uppercase;padding:2px 20px 14px}
+    .modal-scroll{overflow-y:auto;flex:1;padding:0 16px 16px}
+    .player-row{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:14px;
+      cursor:pointer;transition:background .15s;margin-bottom:4px}
+    .player-row:active,.player-row.sel{background:rgba(255,255,255,0.08)}
+    .player-jersey{width:36px;height:36px;border-radius:50%;background:rgba(255,255,255,0.1);
+      border:1.5px solid rgba(255,255,255,0.2);display:flex;align-items:center;
+      justify-content:center;font-size:14px;font-weight:900;color:white;flex-shrink:0}
+    .player-info{flex:1}
+    .player-name{font-size:14px;font-weight:600;color:rgba(255,255,255,0.9)}
+    .player-pos{font-size:11px;color:rgba(255,255,255,0.4);margin-top:1px}
+    .player-row-none{padding:10px 12px;color:rgba(255,100,100,0.7);font-size:13px;
+      font-weight:600;border-radius:14px;cursor:pointer;transition:background .15s}
+    .player-row-none:active{background:rgba(255,80,80,0.08)}
+
+    /* ── dock ── */
+    .dock{position:absolute;bottom:0;left:0;right:0;display:flex;flex-direction:column;
+      align-items:center;pointer-events:none;z-index:30}
+    .settings-panel{width:100%;max-width:480px;background:rgba(14,14,16,0.97);
+      border-top-left-radius:20px;border-top-right-radius:20px;
+      border:1px solid rgba(255,255,255,0.09);border-bottom:none;overflow:hidden;
+      pointer-events:all;transform:translateY(100%);
+      transition:transform .32s cubic-bezier(.4,0,.2,1)}
+    .settings-panel.open{transform:translateY(0)}
+    .settings-drag{display:flex;justify-content:center;padding:10px 0 4px;cursor:pointer}
+    .settings-drag span{width:36px;height:4px;background:rgba(255,255,255,0.18);border-radius:2px}
+    .settings-sec-title{font-size:11px;font-weight:700;color:rgba(255,255,255,0.35);
+      letter-spacing:.12em;text-transform:uppercase;padding:4px 20px 10px}
+    .settings-scroll{overflow-y:auto;max-height:55dvh}
+
+    /* accordion */
+    .acc-section{border-top:1px solid rgba(255,255,255,0.07)}
+    .acc-header{display:flex;align-items:center;justify-content:space-between;
+      padding:13px 20px;cursor:pointer;user-select:none}
+    .acc-left{display:flex;align-items:center;gap:12px}
+    .acc-icon{font-size:17px;width:26px;text-align:center}
+    .acc-label{font-size:14px;font-weight:600;color:rgba(255,255,255,0.85)}
+    .acc-sub{font-size:11px;color:rgba(255,255,255,0.35);margin-top:1px}
+    .acc-chev{font-size:11px;color:rgba(255,255,255,0.3);transition:transform .2s}
+    .acc-chev.open{transform:rotate(180deg)}
+    .acc-body{overflow:hidden;max-height:0;transition:max-height .28s cubic-bezier(.4,0,.2,1);
+      padding:0 20px}
+    .acc-body.open{max-height:600px;padding-bottom:16px}
+
+    /* setting rows */
+    .set-row{display:flex;align-items:center;justify-content:space-between;padding:8px 0;
+      border-bottom:1px solid rgba(255,255,255,0.05)}
+    .set-row:last-child{border-bottom:none}
+    .set-label{font-size:13px;color:rgba(255,255,255,0.7)}
+    .toggle{width:42px;height:24px;background:rgba(255,255,255,0.12);border-radius:12px;
+      position:relative;cursor:pointer;transition:background .2s;flex-shrink:0}
+    .toggle.on{background:#4ade80}
+    .toggle::after{content:'';position:absolute;top:3px;left:3px;width:18px;height:18px;
+      background:white;border-radius:50%;transition:transform .2s}
+    .toggle.on::after{transform:translateX(18px)}
+
+    /* roster in settings */
+    .roster-add-form{display:flex;flex-direction:column;gap:8px;margin-bottom:14px}
+    .roster-input{background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.12);
+      border-radius:10px;padding:9px 12px;font-size:13px;color:white;width:100%;outline:none;
+      font-family:inherit}
+    .roster-input::placeholder{color:rgba(255,255,255,0.25)}
+    .roster-input:focus{border-color:rgba(255,255,255,0.28)}
+    .roster-input-row{display:flex;gap:8px}
+    .roster-add-btn{background:rgba(74,222,128,0.15);border:1px solid rgba(74,222,128,0.35);
+      border-radius:10px;padding:9px 16px;font-size:13px;font-weight:700;color:#4ade80;
+      cursor:pointer;transition:background .15s;white-space:nowrap}
+    .roster-add-btn:active{background:rgba(74,222,128,0.25)}
+    .roster-player-item{display:flex;align-items:center;gap:10px;padding:8px 0;
+      border-bottom:1px solid rgba(255,255,255,0.05)}
+    .roster-player-item:last-child{border-bottom:none}
+    .roster-jersey{width:32px;height:32px;border-radius:50%;background:rgba(255,255,255,0.1);
+      border:1.5px solid rgba(255,255,255,0.2);display:flex;align-items:center;
+      justify-content:center;font-size:13px;font-weight:900;color:white;flex-shrink:0}
+    .roster-info{flex:1}
+    .roster-name{font-size:13px;font-weight:600;color:rgba(255,255,255,0.85)}
+    .roster-meta{font-size:10px;color:rgba(255,255,255,0.35);margin-top:1px}
+    .roster-del{font-size:16px;color:rgba(255,80,80,0.5);cursor:pointer;padding:4px;
+      border-radius:8px;transition:color .15s}
+    .roster-del:active{color:rgba(255,80,80,0.9)}
+    .roster-select{background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.12);
+      border-radius:10px;padding:9px 12px;font-size:13px;color:white;width:100%;outline:none;
+      font-family:inherit;flex:1;-webkit-appearance:none}
+    .roster-select option{background:#1a1a1c;color:white}
+
+    /* pill bar */
+    .pill-bar{display:flex;align-items:center;gap:6px;padding:10px 14px;pointer-events:all}
+    .pill-collapsed{display:flex;align-items:center;gap:8px;background:rgba(18,18,20,0.92);
+      border:1px solid rgba(255,255,255,0.12);border-radius:50px;padding:8px 16px 8px 12px;
+      backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
+      box-shadow:0 8px 28px rgba(0,0,0,0.55);cursor:pointer;user-select:none}
+    .pill-emoji{font-size:20px}
+    .pill-label{font-size:11px;font-weight:700;color:rgba(255,255,255,0.7);
+      letter-spacing:.08em;text-transform:uppercase}
+    .pill-chev{font-size:11px;color:rgba(255,255,255,0.4);margin-left:2px}
+    .pill-selector{display:flex;align-items:center;background:rgba(18,18,20,0.92);
+      border:1px solid rgba(255,255,255,0.12);border-radius:50px;padding:6px;gap:4px;
+      backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
+      box-shadow:0 8px 28px rgba(0,0,0,0.55);overflow-x:auto;-webkit-overflow-scrolling:touch;
+      scrollbar-width:none}
+    .pill-selector::-webkit-scrollbar{display:none}
+    .sport-btn{display:flex;flex-direction:column;align-items:center;justify-content:center;
+      gap:2px;padding:7px 11px;border-radius:44px;border:none;background:transparent;
+      cursor:pointer;color:rgba(255,255,255,0.45);transition:all .2s;flex-shrink:0}
+    .sport-btn .ico{font-size:18px}
+    .sport-btn .lbl{font-size:8px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;line-height:1}
+    .sport-btn.active{background:white;color:#0a0a0a;border-radius:44px}
+    .icon-btn{width:42px;height:42px;border-radius:50%;border:1px solid rgba(255,255,255,0.12);
+      background:rgba(18,18,20,0.92);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
+      display:flex;align-items:center;justify-content:center;font-size:18px;cursor:pointer;
+      flex-shrink:0;box-shadow:0 4px 16px rgba(0,0,0,0.4);transition:background .2s}
+    .icon-btn:active,.icon-btn.active-gear{background:rgba(255,255,255,0.13)}
+    .safe-bot{height:env(safe-area-inset-bottom,12px)}
+
+    /* mode tabs row inside expanded dock */
+    .mode-tabs{display:flex;gap:4px;background:rgba(18,18,20,0.92);
+      border:1px solid rgba(255,255,255,0.1);border-radius:50px;padding:5px;
+      backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
+      box-shadow:0 4px 16px rgba(0,0,0,0.4)}
+    .mode-tab{display:flex;align-items:center;gap:5px;padding:7px 12px;border-radius:44px;
+      border:none;background:transparent;cursor:pointer;color:rgba(255,255,255,0.45);
+      font-size:12px;font-weight:700;transition:all .2s;white-space:nowrap}
+    .mode-tab .tab-ico{font-size:15px}
+    .mode-tab.active{background:white;color:#0a0a0a}
+    .mode-tab-label{display:none}
+    @media(min-width:400px){.mode-tab-label{display:inline}}
+  </style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const { useState, useEffect, useRef, useCallback } = React;
+
+/* ═══════════════════════════════════════════════
+   DATA
+═══════════════════════════════════════════════ */
+const SPORTS = [
+  { id:'basketball', emoji:'🏀', label:'NBA',        name:'Basketball Court' },
+  { id:'soccer',     emoji:'⚽', label:'Soccer',     name:'Soccer Field' },
+  { id:'tennis',     emoji:'🎾', label:'Tennis',     name:'Tennis Court' },
+  { id:'football',   emoji:'🏈', label:'Football',   name:'Football Field' },
+  { id:'volleyball', emoji:'🏐', label:'Volleyball', name:'Volleyball Court' },
+  { id:'baseball',   emoji:'⚾', label:'Baseball',   name:'Baseball Diamond' },
+];
+
+const SPORT_VIEWBOX = {
+  basketball: (L)=> L ? {vw:940,vh:500} : {vw:500,vh:940},
+  soccer:     (L)=> L ? {vw:1050,vh:680} : {vw:680,vh:1050},
+  tennis:     (L)=> L ? {vw:900,vh:420} : {vw:420,vh:900},
+  football:   (L)=> L ? {vw:1000,vh:467} : {vw:467,vh:1000},
+  volleyball: (L)=> L ? {vw:900,vh:440} : {vw:440,vh:900},
+  baseball:   ()=> ({vw:700,vh:700}),
+};
+
+const SPORT_POSITIONS = {
+  basketball:[
+    {id:'PG',label:'PG',name:'Point Guard',   x:.50,y:.80},
+    {id:'SG',label:'SG',name:'Shooting Guard',x:.78,y:.67},
+    {id:'SF',label:'SF',name:'Small Forward', x:.22,y:.67},
+    {id:'PF',label:'PF',name:'Power Forward', x:.72,y:.53},
+    {id:'C', label:'C', name:'Center',        x:.50,y:.50},
+  ],
+  soccer:[
+    {id:'GK', label:'GK',name:'Goalkeeper',   x:.50,y:.90},
+    {id:'RB', label:'RB',name:'Right Back',   x:.80,y:.78},
+    {id:'CB1',label:'CB',name:'Center Back',  x:.60,y:.72},
+    {id:'CB2',label:'CB',name:'Center Back',  x:.40,y:.72},
+    {id:'LB', label:'LB',name:'Left Back',    x:.20,y:.78},
+    {id:'RM', label:'RM',name:'Right Mid',    x:.72,y:.55},
+    {id:'CM', label:'CM',name:'Center Mid',   x:.50,y:.52},
+    {id:'LM', label:'LM',name:'Left Mid',     x:.28,y:.55},
+    {id:'RW', label:'RW',name:'Right Wing',   x:.82,y:.34},
+    {id:'LW', label:'LW',name:'Left Wing',    x:.18,y:.34},
+    {id:'ST', label:'ST',name:'Striker',      x:.50,y:.22},
+  ],
+  tennis:[
+    {id:'P1',label:'P1',name:'Player 1',x:.50,y:.75},
+    {id:'P2',label:'P2',name:'Player 2',x:.50,y:.25},
+  ],
+  football:[
+    {id:'QB', label:'QB',name:'Quarterback',  x:.37,y:.50},
+    {id:'RB', label:'RB',name:'Running Back', x:.32,y:.60},
+    {id:'WR1',label:'WR',name:'Wide Receiver',x:.25,y:.10},
+    {id:'WR2',label:'WR',name:'Wide Receiver',x:.25,y:.90},
+    {id:'TE', label:'TE',name:'Tight End',    x:.43,y:.36},
+    {id:'OLT',label:'OL',name:'Left Tackle',  x:.46,y:.33},
+    {id:'OLG1',label:'OL',name:'Left Guard',  x:.47,y:.42},
+    {id:'C',  label:'C', name:'Center',       x:.49,y:.50},
+    {id:'OLG2',label:'OL',name:'Right Guard', x:.47,y:.58},
+    {id:'OLT2',label:'OL',name:'Right Tackle',x:.46,y:.67},
+  ],
+  volleyball:[
+    {id:'S',  label:'S', name:'Setter',         x:.75,y:.50},
+    {id:'OH1',label:'OH',name:'Outside Hitter', x:.78,y:.17},
+    {id:'OH2',label:'OH',name:'Outside Hitter', x:.78,y:.83},
+    {id:'MB1',label:'MB',name:'Middle Blocker', x:.66,y:.30},
+    {id:'MB2',label:'MB',name:'Middle Blocker', x:.66,y:.70},
+    {id:'L',  label:'L', name:'Libero',         x:.88,y:.50},
+  ],
+  baseball:[
+    {id:'P', label:'P', name:'Pitcher',     x:.50,y:.47},
+    {id:'C', label:'C', name:'Catcher',     x:.50,y:.71},
+    {id:'1B',label:'1B',name:'First Base',  x:.73,y:.50},
+    {id:'2B',label:'2B',name:'Second Base', x:.58,y:.36},
+    {id:'3B',label:'3B',name:'Third Base',  x:.27,y:.50},
+    {id:'SS',label:'SS',name:'Shortstop',   x:.41,y:.38},
+    {id:'LF',label:'LF',name:'Left Field',  x:.24,y:.22},
+    {id:'CF',label:'CF',name:'Center Field',x:.50,y:.14},
+    {id:'RF',label:'RF',name:'Right Field', x:.76,y:.22},
+  ],
+};
+
+const SPORT_SCORE = {
+  basketball:{ period:'Quarter', max:4, buttons:[{label:'+2',v:2},{label:'+3',v:3},{label:'+1',v:1}] },
+  soccer:    { period:'Half',    max:2, buttons:[{label:'+1',v:1}] },
+  tennis:    { period:'Set',     max:3, buttons:[{label:'+1',v:1}] },
+  football:  { period:'Quarter', max:4, buttons:[{label:'TD+6',v:6},{label:'FG+3',v:3},{label:'SAF+2',v:2},{label:'PAT+1',v:1}] },
+  volleyball:{ period:'Set',     max:5, buttons:[{label:'+1',v:1}] },
+  baseball:  { period:'Inning',  max:9, buttons:[{label:'+1',v:1}] },
+};
+
+const MODES = [
+  {id:'roster',  emoji:'👥', label:'Roster'},
+  {id:'draw',    emoji:'✏️', label:'Plays'},
+  {id:'score',   emoji:'🏆', label:'Score'},
+  {id:'research',emoji:'🔬', label:'Research'},
+];
+
+const DRAW_COLORS = ['#ffffff','#facc15','#f87171','#60a5fa','#4ade80','#fb923c','#e879f9'];
+
+/* ═══════════════════════════════════════════════
+   UTILS
+═══════════════════════════════════════════════ */
+let _id = 1;
+const uid = () => String(_id++);
+
+function svgBounds(vw, vh, cw, ch) {
+  const scale = Math.min(cw/vw, ch/vh);
+  const w = vw*scale, h = vh*scale;
+  return { x:(cw-w)/2, y:(ch-h)/2, w, h, scale };
+}
+
+/* ═══════════════════════════════════════════════
+   SVG COURTS
+═══════════════════════════════════════════════ */
+function BasketballCourt({L}){
+  const s = L?{vw:940,vh:500}:{vw:500,vh:940};
+  const {vw,vh}=s; const cx=vw/2, cy=vh/2;
+  return (
+    <svg viewBox={`0 0 ${vw} ${vh}`} style={{background:'#C68B3B'}}>
+      <rect x="20" y="20" width={vw-40} height={vh-40} fill="#C68B3B" stroke="white" strokeWidth="3"/>
+      {L?(<>
+        <line x1={cx} y1="20" x2={cx} y2={vh-20} stroke="white" strokeWidth="2.5"/>
+        <circle cx={cx} cy={cy} r="61" fill="none" stroke="white" strokeWidth="2.5"/>
+        <circle cx={cx} cy={cy} r="4" fill="white"/>
+        <rect x="20" y={cy-76} width="190" height="152" fill="#b5792c" stroke="white" strokeWidth="2.5"/>
+        <circle cx="210" cy={cy} r="61" fill="none" stroke="white" strokeWidth="2.5"/>
+        <circle cx="58" cy={cy} r="23" fill="none" stroke="white" strokeWidth="2.5"/>
+        <circle cx="58" cy={cy} r="4" fill="white"/>
+        <line x1="20" y1={cy-30} x2="20" y2={cy+30} stroke="white" strokeWidth="4"/>
+        <path d={`M 20 ${cy-220} A 237 237 0 0 1 20 ${cy+220}`} fill="none" stroke="white" strokeWidth="2.5"/>
+        <line x1="20" y1={cy-220} x2="160" y2={cy-220} stroke="white" strokeWidth="2.5"/>
+        <line x1="20" y1={cy+220} x2="160" y2={cy+220} stroke="white" strokeWidth="2.5"/>
+        <rect x={vw-210} y={cy-76} width="190" height="152" fill="#b5792c" stroke="white" strokeWidth="2.5"/>
+        <circle cx={vw-210} cy={cy} r="61" fill="none" stroke="white" strokeWidth="2.5"/>
+        <circle cx={vw-58} cy={cy} r="23" fill="none" stroke="white" strokeWidth="2.5"/>
+        <circle cx={vw-58} cy={cy} r="4" fill="white"/>
+        <line x1={vw-20} y1={cy-30} x2={vw-20} y2={cy+30} stroke="white" strokeWidth="4"/>
+        <path d={`M ${vw-20} ${cy-220} A 237 237 0 0 0 ${vw-20} ${cy+220}`} fill="none" stroke="white" strokeWidth="2.5"/>
+        <line x1={vw-160} y1={cy-220} x2={vw-20} y2={cy-220} stroke="white" strokeWidth="2.5"/>
+        <line x1={vw-160} y1={cy+220} x2={vw-20} y2={cy+220} stroke="white" strokeWidth="2.5"/>
+      </>):(<>
+        <line x1="20" y1={cy} x2={vw-20} y2={cy} stroke="white" strokeWidth="2.5"/>
+        <circle cx={cx} cy={cy} r="61" fill="none" stroke="white" strokeWidth="2.5"/>
+        <circle cx={cx} cy={cy} r="4" fill="white"/>
+        <rect x={cx-76} y="20" width="152" height="190" fill="#b5792c" stroke="white" strokeWidth="2.5"/>
+        <circle cx={cx} cy="210" r="61" fill="none" stroke="white" strokeWidth="2.5"/>
+        <circle cx={cx} cy="58" r="23" fill="none" stroke="white" strokeWidth="2.5"/>
+        <circle cx={cx} cy="58" r="4" fill="white"/>
+        <line x1={cx-30} y1="20" x2={cx+30} y2="20" stroke="white" strokeWidth="4"/>
+        <path d={`M ${cx-220} 20 A 237 237 0 0 1 ${cx+220} 20`} fill="none" stroke="white" strokeWidth="2.5"/>
+        <line x1={cx-220} y1="20" x2={cx-220} y2="160" stroke="white" strokeWidth="2.5"/>
+        <line x1={cx+220} y1="20" x2={cx+220} y2="160" stroke="white" strokeWidth="2.5"/>
+        <rect x={cx-76} y={vh-210} width="152" height="190" fill="#b5792c" stroke="white" strokeWidth="2.5"/>
+        <circle cx={cx} cy={vh-210} r="61" fill="none" stroke="white" strokeWidth="2.5"/>
+        <circle cx={cx} cy={vh-58} r="23" fill="none" stroke="white" strokeWidth="2.5"/>
+        <circle cx={cx} cy={vh-58} r="4" fill="white"/>
+        <line x1={cx-30} y1={vh-20} x2={cx+30} y2={vh-20} stroke="white" strokeWidth="4"/>
+        <path d={`M ${cx-220} ${vh-20} A 237 237 0 0 0 ${cx+220} ${vh-20}`} fill="none" stroke="white" strokeWidth="2.5"/>
+        <line x1={cx-220} y1={vh-160} x2={cx-220} y2={vh-20} stroke="white" strokeWidth="2.5"/>
+        <line x1={cx+220} y1={vh-160} x2={cx+220} y2={vh-20} stroke="white" strokeWidth="2.5"/>
+      </>)}
+    </svg>
+  );
+}
+
+function SoccerField({L}){
+  const s=L?{vw:1050,vh:680}:{vw:680,vh:1050};
+  const {vw,vh}=s; const cx=vw/2,cy=vh/2,fw=vw-60,fh=vh-60,fx=30,fy=30;
+  return(
+    <svg viewBox={`0 0 ${vw} ${vh}`} style={{background:'#2d7a27'}}>
+      {Array.from({length:10}).map((_,i)=>(
+        <rect key={i} x={fx} y={fy+i*(fh/10)} width={fw} height={fh/10} fill={i%2===0?'#2d7a27':'#35903a'}/>
+      ))}
+      <rect x={fx} y={fy} width={fw} height={fh} fill="none" stroke="white" strokeWidth="3"/>
+      {L?<line x1={cx} y1={fy} x2={cx} y2={fy+fh} stroke="white" strokeWidth="2.5"/>
+        :<line x1={fx} y1={cy} x2={fx+fw} y2={cy} stroke="white" strokeWidth="2.5"/>}
+      <circle cx={cx} cy={cy} r="73" fill="none" stroke="white" strokeWidth="2.5"/>
+      <circle cx={cx} cy={cy} r="5" fill="white"/>
+      {L?(<>
+        <rect x={fx} y={cy-165} width="165" height="330" fill="none" stroke="white" strokeWidth="2.5"/>
+        <rect x={fx} y={cy-55} width="55" height="110" fill="none" stroke="white" strokeWidth="2.5"/>
+        <rect x={fx-16} y={cy-37} width="16" height="74" fill="none" stroke="white" strokeWidth="3"/>
+        <circle cx={fx+110} cy={cy} r="4" fill="white"/>
+        <rect x={fx+fw-165} y={cy-165} width="165" height="330" fill="none" stroke="white" strokeWidth="2.5"/>
+        <rect x={fx+fw-55} y={cy-55} width="55" height="110" fill="none" stroke="white" strokeWidth="2.5"/>
+        <rect x={fx+fw} y={cy-37} width="16" height="74" fill="none" stroke="white" strokeWidth="3"/>
+        <circle cx={fx+fw-110} cy={cy} r="4" fill="white"/>
+      </>):(<>
+        <rect x={cx-165} y={fy} width="330" height="165" fill="none" stroke="white" strokeWidth="2.5"/>
+        <rect x={cx-55} y={fy} width="110" height="55" fill="none" stroke="white" strokeWidth="2.5"/>
+        <rect x={cx-37} y={fy-16} width="74" height="16" fill="none" stroke="white" strokeWidth="3"/>
+        <circle cx={cx} cy={fy+110} r="4" fill="white"/>
+        <rect x={cx-165} y={fy+fh-165} width="330" height="165" fill="none" stroke="white" strokeWidth="2.5"/>
+        <rect x={cx-55} y={fy+fh-55} width="110" height="55" fill="none" stroke="white" strokeWidth="2.5"/>
+        <rect x={cx-37} y={fy+fh} width="74" height="16" fill="none" stroke="white" strokeWidth="3"/>
+        <circle cx={cx} cy={fy+fh-110} r="4" fill="white"/>
+      </>)}
+    </svg>
+  );
+}
+
+function TennisCourt({L}){
+  const s=L?{vw:900,vh:420}:{vw:420,vh:900};
+  const {vw,vh}=s; const cx=vw/2,cy=vh/2,fw=vw-60,fh=vh-60,fx=30,fy=30;
+  return(
+    <svg viewBox={`0 0 ${vw} ${vh}`} style={{background:'#2c6e9c'}}>
+      <rect x={fx} y={fy} width={fw} height={fh} fill="#2c6e9c" stroke="white" strokeWidth="3"/>
+      {L?(<>
+        <line x1={fx} y1={fy+fh*.14} x2={fx+fw} y2={fy+fh*.14} stroke="white" strokeWidth="2"/>
+        <line x1={fx} y1={fy+fh*.86} x2={fx+fw} y2={fy+fh*.86} stroke="white" strokeWidth="2"/>
+        <line x1={cx} y1={fy} x2={cx} y2={fy+fh} stroke="white" strokeWidth="4"/>
+        <rect x={cx-2} y={fy} width="4" height={fh} fill="white" opacity=".3"/>
+        <line x1={fx} y1={cy} x2={fx+fw} y2={cy} stroke="white" strokeWidth="2"/>
+        <line x1={fx+fw*.25} y1={fy+fh*.14} x2={fx+fw*.25} y2={fy+fh*.86} stroke="white" strokeWidth="2"/>
+        <line x1={fx+fw*.75} y1={fy+fh*.14} x2={fx+fw*.75} y2={fy+fh*.86} stroke="white" strokeWidth="2"/>
+      </>):(<>
+        <line x1={fx+fw*.14} y1={fy} x2={fx+fw*.14} y2={fy+fh} stroke="white" strokeWidth="2"/>
+        <line x1={fx+fw*.86} y1={fy} x2={fx+fw*.86} y2={fy+fh} stroke="white" strokeWidth="2"/>
+        <line x1={fx} y1={cy} x2={fx+fw} y2={cy} stroke="white" strokeWidth="4"/>
+        <rect x={fx} y={cy-2} width={fw} height="4" fill="white" opacity=".3"/>
+        <line x1={cx} y1={fy} x2={cx} y2={fy+fh} stroke="white" strokeWidth="2"/>
+        <line x1={fx+fw*.14} y1={fy+fh*.25} x2={fx+fw*.86} y2={fy+fh*.25} stroke="white" strokeWidth="2"/>
+        <line x1={fx+fw*.14} y1={fy+fh*.75} x2={fx+fw*.86} y2={fy+fh*.75} stroke="white" strokeWidth="2"/>
+      </>)}
+    </svg>
+  );
+}
+
+function FootballField({L}){
+  const s=L?{vw:1000,vh:467}:{vw:467,vh:1000};
+  const {vw,vh}=s; const fw=vw-60,fh=vh-60,fx=30,fy=30,cx=vw/2,cy=vh/2;
+  const yl=Array.from({length:19},(_,i)=>i);
+  return(
+    <svg viewBox={`0 0 ${vw} ${vh}`} style={{background:'#2d6a1a'}}>
+      {Array.from({length:10}).map((_,i)=>(
+        L?<rect key={i} x={fx+i*(fw/10)} y={fy} width={fw/10} height={fh} fill={i%2===0?'#2d6a1a':'#357d20'}/>
+         :<rect key={i} x={fx} y={fy+i*(fh/10)} width={fw} height={fh/10} fill={i%2===0?'#2d6a1a':'#357d20'}/>
+      ))}
+      <rect x={fx} y={fy} width={fw} height={fh} fill="none" stroke="white" strokeWidth="3"/>
+      {L?(<>
+        <rect x={fx} y={fy} width={fw*.1} height={fh} fill="#1e4d10" stroke="white" strokeWidth="2"/>
+        <rect x={fx+fw*.9} y={fy} width={fw*.1} height={fh} fill="#1e4d10" stroke="white" strokeWidth="2"/>
+        {yl.map(i=>(
+          <g key={i}>
+            <line x1={fx+fw*.1+i*(fw*.8/18)} y1={fy} x2={fx+fw*.1+i*(fw*.8/18)} y2={fy+fh}
+              stroke="white" strokeWidth={i%2===0?2:1} opacity={i%2===0?1:.6}/>
+            {i%2===0&&i>0&&i<18&&<text x={fx+fw*.1+i*(fw*.8/18)} y={cy+6}
+              textAnchor="middle" fill="white" fontSize="15" fontWeight="bold" fontFamily="Arial" opacity=".7">
+              {i<=9?i*10:(18-i)*10}</text>}
+          </g>
+        ))}
+        <line x1={fx+fw*.1} y1={fy+fh*.38} x2={fx+fw*.1} y2={fy+fh*.62} stroke="#FFD700" strokeWidth="4"/>
+        <line x1={fx+fw*.1-28} y1={fy+fh*.38} x2={fx+fw*.1+28} y2={fy+fh*.38} stroke="#FFD700" strokeWidth="4"/>
+        <line x1={fx+fw*.9} y1={fy+fh*.38} x2={fx+fw*.9} y2={fy+fh*.62} stroke="#FFD700" strokeWidth="4"/>
+        <line x1={fx+fw*.9-28} y1={fy+fh*.38} x2={fx+fw*.9+28} y2={fy+fh*.38} stroke="#FFD700" strokeWidth="4"/>
+      </>):(<>
+        <rect x={fx} y={fy} width={fw} height={fh*.1} fill="#1e4d10" stroke="white" strokeWidth="2"/>
+        <rect x={fx} y={fy+fh*.9} width={fw} height={fh*.1} fill="#1e4d10" stroke="white" strokeWidth="2"/>
+        {yl.map(i=>(
+          <g key={i}>
+            <line x1={fx} y1={fy+fh*.1+i*(fh*.8/18)} x2={fx+fw} y2={fy+fh*.1+i*(fh*.8/18)}
+              stroke="white" strokeWidth={i%2===0?2:1} opacity={i%2===0?1:.6}/>
+            {i%2===0&&i>0&&i<18&&<text x={cx} y={fy+fh*.1+i*(fh*.8/18)+6}
+              textAnchor="middle" fill="white" fontSize="15" fontWeight="bold" fontFamily="Arial" opacity=".7">
+              {i<=9?i*10:(18-i)*10}</text>}
+          </g>
+        ))}
+        <line x1={fx+fw*.38} y1={fy+fh*.1} x2={fx+fw*.62} y2={fy+fh*.1} stroke="#FFD700" strokeWidth="4"/>
+        <line x1={cx} y1={fy+fh*.1} x2={cx} y2={fy+fh*.1-40} stroke="#FFD700" strokeWidth="4"/>
+        <line x1={fx+fw*.38} y1={fy+fh*.9} x2={fx+fw*.62} y2={fy+fh*.9} stroke="#FFD700" strokeWidth="4"/>
+        <line x1={cx} y1={fy+fh*.9} x2={cx} y2={fy+fh*.9+40} stroke="#FFD700" strokeWidth="4"/>
+      </>)}
+    </svg>
+  );
+}
+
+function VolleyballCourt({L}){
+  const s=L?{vw:900,vh:440}:{vw:440,vh:900};
+  const {vw,vh}=s; const cx=vw/2,cy=vh/2,fw=vw-60,fh=vh-60,fx=30,fy=30;
+  return(
+    <svg viewBox={`0 0 ${vw} ${vh}`} style={{background:'#c4860a'}}>
+      <rect x={fx} y={fy} width={fw} height={fh} fill="#d4920b" stroke="white" strokeWidth="4"/>
+      {L?(<>
+        <line x1={cx} y1={fy} x2={cx} y2={fy+fh} stroke="white" strokeWidth="5"/>
+        <rect x={cx-2} y={fy} width="4" height={fh} fill="white" opacity=".3"/>
+        <line x1={cx-fw*.167} y1={fy} x2={cx-fw*.167} y2={fy+fh} stroke="white" strokeWidth="2.5"/>
+        <line x1={cx+fw*.167} y1={fy} x2={cx+fw*.167} y2={fy+fh} stroke="white" strokeWidth="2.5"/>
+      </>):(<>
+        <line x1={fx} y1={cy} x2={fx+fw} y2={cy} stroke="white" strokeWidth="5"/>
+        <rect x={fx} y={cy-2} width={fw} height="4" fill="white" opacity=".3"/>
+        <line x1={fx} y1={cy-fh*.167} x2={fx+fw} y2={cy-fh*.167} stroke="white" strokeWidth="2.5"/>
+        <line x1={fx} y1={cy+fh*.167} x2={fx+fw} y2={cy+fh*.167} stroke="white" strokeWidth="2.5"/>
+      </>)}
+    </svg>
+  );
+}
+
+function BaseballField(){
+  const vw=700,vh=700,cx=350,cy=430,base=160;
+  return(
+    <svg viewBox={`0 0 ${vw} ${vh}`} style={{background:'#4a7c10'}}>
+      <circle cx={cx} cy={cy} r="320" fill="#3d6b0d"/>
+      <path d={`M ${cx} ${cy-base*1.42} L ${cx+base*1.42} ${cy} L ${cx} ${cy+base*1.42} L ${cx-base*1.42} ${cy} Z`} fill="#b5894a"/>
+      <circle cx={cx} cy={cy-55} r="22" fill="#c89955"/>
+      <polygon points={`${cx},${cy+base} ${cx-14},${cy+base-10} ${cx-14},${cy+base-24} ${cx+14},${cy+base-24} ${cx+14},${cy+base-10}`} fill="white"/>
+      <rect x={cx+base-12} y={cy-12} width="24" height="24" fill="white" transform={`rotate(45,${cx+base},${cy})`}/>
+      <rect x={cx-12} y={cy-base-12} width="24" height="24" fill="white" transform={`rotate(45,${cx},${cy-base})`}/>
+      <rect x={cx-base-12} y={cy-12} width="24" height="24" fill="white" transform={`rotate(45,${cx-base},${cy})`}/>
+      <line x1={cx} y1={cy+base} x2={cx+320} y2={cy-180} stroke="white" strokeWidth="2"/>
+      <line x1={cx} y1={cy+base} x2={cx-320} y2={cy-180} stroke="white" strokeWidth="2"/>
+      <path d={`M ${cx+260} ${cy-140} A 300 300 0 0 1 ${cx-260} ${cy-140}`} fill="none" stroke="#c89955" strokeWidth="16"/>
+    </svg>
+  );
+}
+
+const FIELD_COMPONENTS = {
+  basketball: ({L})=> <BasketballCourt L={L}/>,
+  soccer:     ({L})=> <SoccerField L={L}/>,
+  tennis:     ({L})=> <TennisCourt L={L}/>,
+  football:   ({L})=> <FootballField L={L}/>,
+  volleyball: ({L})=> <VolleyballCourt L={L}/>,
+  baseball:   ({L})=> <BaseballField L={L}/>,
+};
+
+/* ═══════════════════════════════════════════════
+   TOGGLE
+═══════════════════════════════════════════════ */
+function Toggle({on,onToggle}){
+  return <div className={`toggle${on?' on':''}`} onClick={onToggle}/>;
+}
+
+/* ═══════════════════════════════════════════════
+   ACCORDION SECTION
+═══════════════════════════════════════════════ */
+function Acc({icon,label,sub,id,openId,onToggle,children}){
+  const open=openId===id;
+  return(
+    <div className="acc-section">
+      <div className="acc-header" onClick={()=>onToggle(id)}>
+        <div className="acc-left">
+          <span className="acc-icon">{icon}</span>
+          <div>
+            <div className="acc-label">{label}</div>
+            {sub&&<div className="acc-sub">{sub}</div>}
+          </div>
+        </div>
+        <span className={`acc-chev${open?' open':''}`}>▼</span>
+      </div>
+      <div className={`acc-body${open?' open':''}`}>{children}</div>
+    </div>
+  );
+}
+
+/* ═══════════════════════════════════════════════
+   ROSTER MANAGER (inside settings)
+═══════════════════════════════════════════════ */
+function RosterManager({sport, roster, onAdd, onDelete}){
+  const [name,setName]=useState('');
+  const [num,setNum]=useState('');
+  const [pos,setPos]=useState('');
+  const positions=SPORT_POSITIONS[sport]||[];
+  const posOptions=[...new Set(positions.map(p=>p.label))];
+
+  const handleAdd=()=>{
+    if(!name.trim()) return;
+    onAdd({id:uid(), name:name.trim(), number:num.trim()||'?', position:pos||posOptions[0]||''});
+    setName(''); setNum(''); setPos('');
+  };
+
+  return(
+    <div>
+      <div className="roster-add-form">
+        <input className="roster-input" placeholder="Player name" value={name}
+          onChange={e=>setName(e.target.value)}
+          onKeyDown={e=>e.key==='Enter'&&handleAdd()}/>
+        <div className="roster-input-row">
+          <input className="roster-input" placeholder="#" value={num}
+            onChange={e=>setNum(e.target.value)} style={{width:70,flex:'none'}}/>
+          <select className="roster-select" value={pos} onChange={e=>setPos(e.target.value)}>
+            <option value="">Position</option>
+            {posOptions.map(p=><option key={p} value={p}>{p}</option>)}
+          </select>
+          <button className="roster-add-btn" onClick={handleAdd}>Add</button>
+        </div>
+      </div>
+      {roster.length===0&&(
+        <div style={{fontSize:12,color:'rgba(255,255,255,0.25)',textAlign:'center',padding:'8px 0'}}>
+          No players yet
+        </div>
+      )}
+      {roster.map(p=>(
+        <div key={p.id} className="roster-player-item">
+          <div className="roster-jersey">{p.number}</div>
+          <div className="roster-info">
+            <div className="roster-name">{p.name}</div>
+            <div className="roster-meta">#{p.number} · {p.position}</div>
+          </div>
+          <div className="roster-del" onClick={()=>onDelete(p.id)}>✕</div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/* ═══════════════════════════════════════════════
+   ROSTER OVERLAY (field positions)
+═══════════════════════════════════════════════ */
+function RosterOverlay({sport, bounds, roster, lineup, onAssign}){
+  const positions=SPORT_POSITIONS[sport]||[];
+  const [modal,setModal]=useState(null); // posId
+
+  const handleTap=(posId)=>{ setModal(posId); };
+  const handleSelect=(posId, playerId)=>{
+    onAssign(posId, playerId);
+    setModal(null);
+  };
+
+  const assignedPos = modal ? modal : null;
+
+  return(
+    <>
+      {/* Position tokens on field */}
+      <div className="overlay" style={{left:bounds.x,top:bounds.y,width:bounds.w,height:bounds.h}}>
+        {positions.map(pos=>{
+          const playerId=lineup[pos.id];
+          const player=roster.find(r=>r.id===playerId);
+          return(
+            <div key={pos.id} className="pos-token"
+              style={{left:pos.x*bounds.w, top:pos.y*bounds.h}}
+              onClick={()=>handleTap(pos.id)}>
+              <div className={`pos-marker${player?' assigned':''}`}>
+                {player?(
+                  <>
+                    <div className="jersey-num">{player.number}</div>
+                    <div className="pos-lbl">{pos.label}</div>
+                  </>
+                ):(
+                  <span style={{fontSize:9,fontWeight:800,letterSpacing:'.04em'}}>{pos.label}</span>
+                )}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Assign modal */}
+      {modal&&(
+        <div className="modal-backdrop" onClick={()=>setModal(null)}>
+          <div className="modal-sheet" onClick={e=>e.stopPropagation()}>
+            <div className="modal-handle"><span/></div>
+            <div className="modal-title">
+              Assign — {positions.find(p=>p.id===modal)?.name}
+            </div>
+            <div className="modal-scroll">
+              {lineup[modal]&&(
+                <div className="player-row-none" onClick={()=>handleSelect(modal,null)}>
+                  Remove player
+                </div>
+              )}
+              {roster.length===0&&(
+                <div style={{fontSize:13,color:'rgba(255,255,255,0.3)',padding:'8px 12px'}}>
+                  Add players in Settings → Roster first.
+                </div>
+              )}
+              {roster.map(p=>(
+                <div key={p.id}
+                  className={`player-row${lineup[modal]===p.id?' sel':''}`}
+                  onClick={()=>handleSelect(modal,p.id)}>
+                  <div className="player-jersey">{p.number}</div>
+                  <div className="player-info">
+                    <div className="player-name">{p.name}</div>
+                    <div className="player-pos">#{p.number} · {p.position}</div>
+                  </div>
+                  {lineup[modal]===p.id&&<span style={{color:'#4ade80',fontSize:16}}>✓</span>}
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+/* ═══════════════════════════════════════════════
+   DRAW OVERLAY
+═══════════════════════════════════════════════ */
+function DrawOverlay({bounds}){
+  const canvasRef=useRef(null);
+  const drawing=useRef(false);
+  const strokes=useRef([]); // [{color,width,points:[{x,y}]}]
+  const current=useRef(null);
+  const animRef=useRef(null);
+  const [color,setColor]=useState(DRAW_COLORS[0]);
+  const [lineW,setLineW]=useState(3);
+  const [isEraser,setEraser]=useState(false);
+  const [animating,setAnimating]=useState(false);
+
+  const getPos=(e,canvas)=>{
+    const r=canvas.getBoundingClientRect();
+    const src=e.touches?e.touches[0]:e;
+    return {x:src.clientX-r.left, y:src.clientY-r.top};
+  };
+
+  const redraw=(canvas,extraStroke)=>{
+    const ctx=canvas.getContext('2d');
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+    const allStrokes=[...strokes.current, ...(extraStroke?[extraStroke]:[])];
+    allStrokes.forEach(s=>{
+      if(s.points.length<2) return;
+      ctx.beginPath();
+      ctx.strokeStyle=s.color;
+      ctx.lineWidth=s.width;
+      ctx.lineCap='round';
+      ctx.lineJoin='round';
+      ctx.moveTo(s.points[0].x,s.points[0].y);
+      s.points.forEach(p=>ctx.lineTo(p.x,p.y));
+      ctx.stroke();
+      // arrowhead at end
+      drawArrow(ctx,s.points,s.color,s.width);
+    });
+  };
+
+  const drawArrow=(ctx,pts,color,w)=>{
+    if(pts.length<2) return;
+    const last=pts[pts.length-1];
+    const prev=pts[Math.max(0,pts.length-5)];
+    const ang=Math.atan2(last.y-prev.y, last.x-prev.x);
+    const size=w*3.5+4;
+    ctx.beginPath();
+    ctx.fillStyle=color;
+    ctx.moveTo(last.x,last.y);
+    ctx.lineTo(last.x-size*Math.cos(ang-0.4),last.y-size*Math.sin(ang-0.4));
+    ctx.lineTo(last.x-size*Math.cos(ang+0.4),last.y-size*Math.sin(ang+0.4));
+    ctx.closePath();
+    ctx.fill();
+  };
+
+  const onStart=(e)=>{
+    e.preventDefault();
+    if(animating) return;
+    drawing.current=true;
+    const pos=getPos(e,canvasRef.current);
+    current.current={
+      color: isEraser?'#00000000':color,
+      width: isEraser?20:lineW,
+      points:[pos],
+      eraser: isEraser,
+    };
+  };
+
+  const onMove=(e)=>{
+    e.preventDefault();
+    if(!drawing.current||!current.current) return;
+    const pos=getPos(e,canvasRef.current);
+    current.current.points.push(pos);
+    if(current.current.eraser){
+      // erase nearby strokes
+      const r=20;
+      strokes.current=strokes.current.filter(s=>
+        !s.points.some(p=>Math.hypot(p.x-pos.x,p.y-pos.y)<r)
+      );
+    }
+    redraw(canvasRef.current, current.current.eraser?null:current.current);
+  };
+
+  const onEnd=(e)=>{
+    e.preventDefault();
+    if(!drawing.current||!current.current) return;
+    drawing.current=false;
+    if(!current.current.eraser && current.current.points.length>1){
+      strokes.current=[...strokes.current, current.current];
+    }
+    current.current=null;
+    redraw(canvasRef.current);
+  };
+
+  const clearAll=()=>{
+    strokes.current=[];
+    const canvas=canvasRef.current;
+    if(canvas) canvas.getContext('2d').clearRect(0,0,canvas.width,canvas.height);
+  };
+
+  const runPlay=()=>{
+    if(animating||strokes.current.length===0) return;
+    setAnimating(true);
+    const canvas=canvasRef.current;
+    const ctx=canvas.getContext('2d');
+    const allStrokes=[...strokes.current];
+    let si=0, pi=0;
+    const speed=4; // points per frame
+
+    const step=()=>{
+      ctx.clearRect(0,0,canvas.width,canvas.height);
+      // draw completed strokes fully
+      allStrokes.slice(0,si).forEach(s=>{
+        if(s.points.length<2) return;
+        ctx.beginPath(); ctx.strokeStyle=s.color; ctx.lineWidth=s.width;
+        ctx.lineCap='round'; ctx.lineJoin='round';
+        ctx.moveTo(s.points[0].x,s.points[0].y);
+        s.points.forEach(p=>ctx.lineTo(p.x,p.y));
+        ctx.stroke();
+        drawArrow(ctx,s.points,s.color,s.width);
+      });
+      // draw current stroke up to pi
+      const cur=allStrokes[si];
+      if(cur){
+        const slice=cur.points.slice(0,pi+1);
+        if(slice.length>1){
+          ctx.beginPath(); ctx.strokeStyle=cur.color; ctx.lineWidth=cur.width;
+          ctx.lineCap='round'; ctx.lineJoin='round';
+          ctx.moveTo(slice[0].x,slice[0].y);
+          slice.forEach(p=>ctx.lineTo(p.x,p.y));
+          ctx.stroke();
+        }
+        // moving dot
+        const dot=slice[slice.length-1];
+        ctx.beginPath();
+        ctx.arc(dot.x,dot.y,cur.width+4,0,Math.PI*2);
+        ctx.fillStyle=cur.color;
+        ctx.fill();
+
+        pi+=speed;
+        if(pi>=cur.points.length){
+          drawArrow(ctx,cur.points,cur.color,cur.width);
+          si++; pi=0;
+        }
+        if(si>=allStrokes.length){ setAnimating(false); redraw(canvas); return; }
+      }
+      animRef.current=requestAnimationFrame(step);
+    };
+    animRef.current=requestAnimationFrame(step);
+  };
+
+  useEffect(()=>()=>{if(animRef.current)cancelAnimationFrame(animRef.current);},[]);
+
+  useEffect(()=>{
+    const c=canvasRef.current;
+    if(!c) return;
+    c.width=bounds.w; c.height=bounds.h;
+    redraw(c);
+  },[bounds]);
+
+  return(
+    <>
+      <canvas ref={canvasRef}
+        className="draw-canvas"
+        style={{left:bounds.x,top:bounds.y,width:bounds.w,height:bounds.h}}
+        onMouseDown={onStart} onMouseMove={onMove} onMouseUp={onEnd} onMouseLeave={onEnd}
+        onTouchStart={onStart} onTouchMove={onMove} onTouchEnd={onEnd}
+      />
+      <div className="draw-toolbar">
+        {DRAW_COLORS.map(c=>(
+          <div key={c} className={`draw-color${color===c&&!isEraser?' sel':''}`}
+            style={{background:c,border:c==='#ffffff'?'2px solid rgba(255,255,255,0.4)':undefined}}
+            onClick={()=>{setColor(c);setEraser(false);}}/>
+        ))}
+        <div className="draw-sep"/>
+        <button className={`draw-tool-btn${lineW===2?' active':''}`} onClick={()=>setLineW(2)}>—</button>
+        <button className={`draw-tool-btn${lineW===4?' active':''}`} onClick={()=>setLineW(4)}>━</button>
+        <div className="draw-sep"/>
+        <button className={`draw-tool-btn${isEraser?' active':''}`} onClick={()=>setEraser(v=>!v)}>⌫</button>
+        <button className="draw-tool-btn" onClick={clearAll}>✕</button>
+        <button className={`draw-tool-btn run${animating?' active':''}`} onClick={runPlay}>▶ Run</button>
+      </div>
+    </>
+  );
+}
+
+/* ═══════════════════════════════════════════════
+   SCORE OVERLAY
+═══════════════════════════════════════════════ */
+function ScoreOverlay({sport}){
+  const cfg=SPORT_SCORE[sport];
+  const [home,setHome]=useState(0);
+  const [away,setAway]=useState(0);
+  const [period,setPeriod]=useState(1);
+
+  return(
+    <div className="score-overlay">
+      {/* Home */}
+      <div className="score-team">
+        <div className="score-team-name">Home</div>
+        <div className="score-num">{home}</div>
+        <div className="score-btns">
+          {cfg.buttons.map(b=>(
+            <button key={b.label} className="score-btn" onClick={()=>setHome(v=>v+b.v)}>{b.label}</button>
+          ))}
+          <button className="score-btn minus" onClick={()=>setHome(v=>Math.max(0,v-1))}>-1</button>
+        </div>
+      </div>
+
+      <div className="score-divider"/>
+
+      {/* Center */}
+      <div className="score-center">
+        <div className="score-period">{cfg.period}</div>
+        <div className="score-period-num">{period}</div>
+        <div className="score-period-btns">
+          <button className="score-btn" onClick={()=>setPeriod(v=>Math.max(1,v-1))}>◀</button>
+          <button className="score-btn" onClick={()=>setPeriod(v=>Math.min(cfg.max,v+1))}>▶</button>
+        </div>
+        <div className="score-reset" onClick={()=>{setHome(0);setAway(0);setPeriod(1);}}>Reset</div>
+      </div>
+
+      <div className="score-divider"/>
+
+      {/* Away */}
+      <div className="score-team">
+        <div className="score-team-name">Away</div>
+        <div className="score-num">{away}</div>
+        <div className="score-btns">
+          {cfg.buttons.map(b=>(
+            <button key={b.label} className="score-btn" onClick={()=>setAway(v=>v+b.v)}>{b.label}</button>
+          ))}
+          <button className="score-btn minus" onClick={()=>setAway(v=>Math.max(0,v-1))}>-1</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ═══════════════════════════════════════════════
+   SETTINGS PANEL
+═══════════════════════════════════════════════ */
+function SettingsPanel({open, onClose, sport, roster, onRosterAdd, onRosterDelete}){
+  const [acc,setAcc]=useState(null);
+  const [showLines,setLines]=useState(true);
+  const [keepScreen,setKeepScreen]=useState(false);
+  const toggle=(id)=>setAcc(v=>v===id?null:id);
+  return(
+    <div className={`settings-panel${open?' open':''}`}>
+      <div className="settings-drag" onClick={onClose}><span/></div>
+      <div className="settings-sec-title">Settings</div>
+      <div className="settings-scroll">
+        <Acc icon="👥" label="Roster" sub={`${roster.length} player${roster.length!==1?'s':''}`}
+          id="roster" openId={acc} onToggle={toggle}>
+          <RosterManager sport={sport} roster={roster} onAdd={onRosterAdd} onDelete={onRosterDelete}/>
+        </Acc>
+        <Acc icon="📐" label="Display" sub="Field details" id="display" openId={acc} onToggle={toggle}>
+          <div className="set-row">
+            <span className="set-label">Show field lines</span>
+            <Toggle on={showLines} onToggle={()=>setLines(v=>!v)}/>
+          </div>
+        </Acc>
+        <Acc icon="⚙️" label="General" id="general" openId={acc} onToggle={toggle}>
+          <div className="set-row">
+            <span className="set-label">Keep screen on</span>
+            <Toggle on={keepScreen} onToggle={()=>setKeepScreen(v=>!v)}/>
+          </div>
+        </Acc>
+        <div style={{height:20}}/>
+      </div>
+    </div>
+  );
+}
+
+/* ═══════════════════════════════════════════════
+   APP
+═══════════════════════════════════════════════ */
+function App(){
+  const [sport,setSport]=useState('basketball');
+  const [mode,setMode]=useState('roster');
+  const [menuOpen,setMenuOpen]=useState(false);
+  const [settingsOpen,setSettings]=useState(false);
+  const [dims,setDims]=useState({w:window.innerWidth,h:window.innerHeight});
+
+  // Per-sport rosters & lineups
+  const [rosters,setRosters]=useState({basketball:[],soccer:[],tennis:[],football:[],volleyball:[],baseball:[]});
+  const [lineups,setLineups]=useState({basketball:{},soccer:{},tennis:{},football:{},volleyball:{},baseball:{}});
+
+  useEffect(()=>{
+    const fn=()=>setDims({w:window.innerWidth,h:window.innerHeight});
+    window.addEventListener('resize',fn);
+    return()=>window.removeEventListener('resize',fn);
+  },[]);
+
+  const isLandscape=dims.w>dims.h;
+  const vb=SPORT_VIEWBOX[sport](isLandscape);
+  const bounds=svgBounds(vb.vw,vb.vh,dims.w,dims.h);
+
+  const sportData=SPORTS.find(s=>s.id===sport);
+  const FieldComp=FIELD_COMPONENTS[sport];
+
+  const handleSportSelect=(id)=>{setSport(id);setMenuOpen(false);};
+  const closeAll=()=>{setMenuOpen(false);setSettings(false);};
+
+  const addPlayer=(player)=>setRosters(r=>({...r,[sport]:[...r[sport],player]}));
+  const deletePlayer=(id)=>{
+    setRosters(r=>({...r,[sport]:r[sport].filter(p=>p.id!==id)}));
+    setLineups(l=>{
+      const lu={...l[sport]};
+      Object.keys(lu).forEach(k=>{if(lu[k]===id)delete lu[k];});
+      return {...l,[sport]:lu};
+    });
+  };
+  const assignPlayer=(posId,playerId)=>setLineups(l=>({
+    ...l,[sport]:{...l[sport],[posId]:playerId||undefined}
+  }));
+
+  return(
+    <div style={{width:'100vw',height:'100dvh',position:'relative',overflow:'hidden',background:'#0a0a0a'}}>
+
+      {/* tap-away */}
+      {(menuOpen||settingsOpen)&&(
+        <div onClick={closeAll} style={{
+          position:'absolute',inset:0,zIndex:10,
+          background:settingsOpen?'rgba(0,0,0,0.45)':'transparent'
+        }}/>
+      )}
+
+      {/* Field */}
+      <div className="field-wrap">
+        <FieldComp L={isLandscape}/>
+      </div>
+
+      {/* Mode overlays */}
+      {mode==='roster'&&(
+        <RosterOverlay sport={sport} bounds={bounds}
+          roster={rosters[sport]} lineup={lineups[sport]}
+          onAssign={assignPlayer}/>
+      )}
+      {mode==='draw'&&<DrawOverlay bounds={bounds}/>}
+      {mode==='score'&&(
+        <div style={{position:'absolute',inset:0,pointerEvents:'none',zIndex:20}}>
+          <ScoreOverlay sport={sport}/>
+        </div>
+      )}
+      {mode==='research'&&(
+        <div style={{position:'absolute',top:20,left:'50%',transform:'translateX(-50%)',
+          background:'rgba(14,14,16,0.9)',border:'1px solid rgba(255,255,255,0.1)',borderRadius:16,
+          padding:'16px 24px',color:'rgba(255,255,255,0.5)',fontSize:13,fontWeight:600,
+          letterSpacing:'.06em',backdropFilter:'blur(12px)',zIndex:20,pointerEvents:'none'}}>
+          🔬 Research — Coming Soon
+        </div>
+      )}
+
+      {/* Sport badge */}
+      <div className="sport-badge" style={{zIndex:5}}>{sportData.name}</div>
+
+      {/* Mode quick-access (top right) */}
+      <div className="mode-bar" style={{zIndex:15}}>
+        {MODES.map(m=>(
+          <button key={m.id} className={`mode-icon-btn${mode===m.id?' active':''}`}
+            title={m.label} onClick={()=>setMode(m.id)}>
+            <span>{m.emoji}</span>
+          </button>
+        ))}
+      </div>
+
+      {/* Dock */}
+      <div className="dock" style={{zIndex:30}}>
+        <SettingsPanel open={settingsOpen} onClose={()=>setSettings(false)}
+          sport={sport} roster={rosters[sport]}
+          onRosterAdd={addPlayer} onRosterDelete={deletePlayer}/>
+
+        <div className="pill-bar" style={{justifyContent:'center'}}>
+          {menuOpen?(
+            <>
+              <button className="icon-btn" onClick={()=>{setMenuOpen(false);setSettings(false);}}>
+                <span style={{fontSize:14,color:'rgba(255,255,255,0.6)'}}>✕</span>
+              </button>
+
+              {/* Sport pill */}
+              <div className="pill-selector">
+                {SPORTS.map(s=>(
+                  <button key={s.id} className={`sport-btn${sport===s.id?' active':''}`}
+                    onClick={()=>handleSportSelect(s.id)}>
+                    <span className="ico">{s.emoji}</span>
+                    <span className="lbl">{s.label}</span>
+                  </button>
+                ))}
+              </div>
+
+              {/* Mode tabs */}
+              <div className="mode-tabs">
+                {MODES.map(m=>(
+                  <button key={m.id} className={`mode-tab${mode===m.id?' active':''}`}
+                    onClick={()=>{setMode(m.id);setMenuOpen(false);}}>
+                    <span className="tab-ico">{m.emoji}</span>
+                    <span className="mode-tab-label">{m.label}</span>
+                  </button>
+                ))}
+              </div>
+
+              <button className={`icon-btn${settingsOpen?' active-gear':''}`}
+                onClick={()=>setSettings(v=>!v)}>
+                <span>⚙️</span>
+              </button>
+            </>
+          ):(
+            <div className="pill-collapsed" onClick={()=>setMenuOpen(true)}>
+              <span className="pill-emoji">{sportData.emoji}</span>
+              <span className="pill-label">{sportData.label}</span>
+              <span style={{fontSize:12,marginLeft:4,color:'rgba(255,255,255,0.3)'}}>
+                {MODES.find(m=>m.id===mode)?.emoji}
+              </span>
+              <span className="pill-chev">▲</span>
+            </div>
+          )}
+        </div>
+        <div className="safe-bot"/>
+      </div>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App/>);
+</script>
+</body>
+</html>
