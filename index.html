@@ -127,10 +127,10 @@
     /* ── dock ── */
     .dock{position:absolute;bottom:0;left:0;right:0;display:flex;flex-direction:column;
       align-items:center;pointer-events:none;z-index:30}
-    .settings-panel{width:100%;max-width:480px;background:rgba(14,14,16,0.97);
-      border-top-left-radius:20px;border-top-right-radius:20px;
+    .settings-panel{position:absolute;bottom:72px;left:0;right:0;max-width:480px;margin:0 auto;
+      background:rgba(14,14,16,0.97);border-top-left-radius:20px;border-top-right-radius:20px;
       border:1px solid rgba(255,255,255,0.09);border-bottom:none;overflow:hidden;
-      pointer-events:all;transform:translateY(100%);
+      pointer-events:all;transform:translateY(calc(100% + 72px));z-index:29;
       transition:transform .32s cubic-bezier(.4,0,.2,1)}
     .settings-panel.open{transform:translateY(0)}
     .settings-drag{display:flex;justify-content:center;padding:10px 0 4px;cursor:pointer}
@@ -223,18 +223,22 @@
     .icon-btn:active,.icon-btn.active-gear{background:rgba(255,255,255,0.13)}
     .safe-bot{height:env(safe-area-inset-bottom,12px)}
 
-    /* mode tabs row inside expanded dock */
-    .mode-tabs{display:flex;gap:4px;background:rgba(18,18,20,0.92);
-      border:1px solid rgba(255,255,255,0.1);border-radius:50px;padding:5px;
+    /* expanded menu card */
+    .menu-card{display:flex;flex-direction:column;background:rgba(18,18,20,0.92);
+      border:1px solid rgba(255,255,255,0.12);border-radius:20px;
       backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
-      box-shadow:0 4px 16px rgba(0,0,0,0.4)}
-    .mode-tab{display:flex;align-items:center;gap:5px;padding:7px 12px;border-radius:44px;
+      box-shadow:0 8px 28px rgba(0,0,0,0.55);width:100%;max-width:460px;
+      overflow:hidden;pointer-events:all}
+    .menu-row{display:flex;align-items:center;gap:4px;padding:8px 10px;
+      overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;flex-shrink:0}
+    .menu-row::-webkit-scrollbar{display:none}
+    .menu-divider{height:1px;background:rgba(255,255,255,0.07);flex-shrink:0}
+    .menu-actions{display:flex;align-items:center;justify-content:space-between;padding:6px 10px}
+    .mode-tab{display:flex;align-items:center;gap:5px;padding:7px 14px;border-radius:44px;
       border:none;background:transparent;cursor:pointer;color:rgba(255,255,255,0.45);
-      font-size:12px;font-weight:700;transition:all .2s;white-space:nowrap}
+      font-size:12px;font-weight:700;transition:all .2s;white-space:nowrap;flex-shrink:0}
     .mode-tab .tab-ico{font-size:15px}
     .mode-tab.active{background:white;color:#0a0a0a}
-    .mode-tab-label{display:none}
-    @media(min-width:400px){.mode-tab-label{display:inline}}
   </style>
 </head>
 <body>
@@ -265,11 +269,11 @@ const SPORT_VIEWBOX = {
 
 const SPORT_POSITIONS = {
   basketball:[
-    {id:'PG',label:'PG',name:'Point Guard',   x:.50,y:.80},
-    {id:'SG',label:'SG',name:'Shooting Guard',x:.78,y:.67},
-    {id:'SF',label:'SF',name:'Small Forward', x:.22,y:.67},
-    {id:'PF',label:'PF',name:'Power Forward', x:.72,y:.53},
-    {id:'C', label:'C', name:'Center',        x:.50,y:.50},
+    {id:'PG',label:'PG',name:'Point Guard',   x:.50,y:.63},
+    {id:'SG',label:'SG',name:'Shooting Guard',x:.80,y:.68},
+    {id:'SF',label:'SF',name:'Small Forward', x:.20,y:.68},
+    {id:'PF',label:'PF',name:'Power Forward', x:.73,y:.78},
+    {id:'C', label:'C', name:'Center',        x:.50,y:.82},
   ],
   soccer:[
     {id:'GK', label:'GK',name:'Goalkeeper',   x:.50,y:.90},
@@ -289,24 +293,24 @@ const SPORT_POSITIONS = {
     {id:'P2',label:'P2',name:'Player 2',x:.50,y:.25},
   ],
   football:[
-    {id:'QB', label:'QB',name:'Quarterback',  x:.37,y:.50},
-    {id:'RB', label:'RB',name:'Running Back', x:.32,y:.60},
-    {id:'WR1',label:'WR',name:'Wide Receiver',x:.25,y:.10},
-    {id:'WR2',label:'WR',name:'Wide Receiver',x:.25,y:.90},
-    {id:'TE', label:'TE',name:'Tight End',    x:.43,y:.36},
-    {id:'OLT',label:'OL',name:'Left Tackle',  x:.46,y:.33},
-    {id:'OLG1',label:'OL',name:'Left Guard',  x:.47,y:.42},
-    {id:'C',  label:'C', name:'Center',       x:.49,y:.50},
-    {id:'OLG2',label:'OL',name:'Right Guard', x:.47,y:.58},
-    {id:'OLT2',label:'OL',name:'Right Tackle',x:.46,y:.67},
+    {id:'WR1', label:'WR',name:'Wide Receiver', x:.06,y:.62},
+    {id:'OLT', label:'OL',name:'Left Tackle',   x:.28,y:.63},
+    {id:'OLG1',label:'OL',name:'Left Guard',    x:.38,y:.63},
+    {id:'C',   label:'C', name:'Center',        x:.50,y:.63},
+    {id:'OLG2',label:'OL',name:'Right Guard',   x:.62,y:.63},
+    {id:'OLT2',label:'OL',name:'Right Tackle',  x:.72,y:.63},
+    {id:'TE',  label:'TE',name:'Tight End',     x:.84,y:.62},
+    {id:'WR2', label:'WR',name:'Wide Receiver', x:.94,y:.62},
+    {id:'QB',  label:'QB',name:'Quarterback',   x:.50,y:.71},
+    {id:'RB',  label:'RB',name:'Running Back',  x:.50,y:.79},
   ],
   volleyball:[
-    {id:'S',  label:'S', name:'Setter',         x:.75,y:.50},
-    {id:'OH1',label:'OH',name:'Outside Hitter', x:.78,y:.17},
-    {id:'OH2',label:'OH',name:'Outside Hitter', x:.78,y:.83},
-    {id:'MB1',label:'MB',name:'Middle Blocker', x:.66,y:.30},
-    {id:'MB2',label:'MB',name:'Middle Blocker', x:.66,y:.70},
-    {id:'L',  label:'L', name:'Libero',         x:.88,y:.50},
+    {id:'OH1',label:'OH',name:'Outside Hitter', x:.20,y:.58},
+    {id:'MB1',label:'MB',name:'Middle Blocker', x:.50,y:.57},
+    {id:'S',  label:'S', name:'Setter',         x:.80,y:.58},
+    {id:'OH2',label:'OH',name:'Outside Hitter', x:.20,y:.82},
+    {id:'L',  label:'L', name:'Libero',         x:.50,y:.84},
+    {id:'MB2',label:'MB',name:'Middle Blocker', x:.80,y:.82},
   ],
   baseball:[
     {id:'P', label:'P', name:'Pitcher',     x:.50,y:.47},
@@ -1080,31 +1084,18 @@ function App(){
       {/* Sport badge */}
       <div className="sport-badge" style={{zIndex:5}}>{sportData.name}</div>
 
-      {/* Mode quick-access (top right) */}
-      <div className="mode-bar" style={{zIndex:15}}>
-        {MODES.map(m=>(
-          <button key={m.id} className={`mode-icon-btn${mode===m.id?' active':''}`}
-            title={m.label} onClick={()=>setMode(m.id)}>
-            <span>{m.emoji}</span>
-          </button>
-        ))}
-      </div>
+      {/* Settings panel — floats above dock, outside flex flow */}
+      <SettingsPanel open={settingsOpen} onClose={()=>setSettings(false)}
+        sport={sport} roster={rosters[sport]}
+        onRosterAdd={addPlayer} onRosterDelete={deletePlayer}/>
 
       {/* Dock */}
       <div className="dock" style={{zIndex:30}}>
-        <SettingsPanel open={settingsOpen} onClose={()=>setSettings(false)}
-          sport={sport} roster={rosters[sport]}
-          onRosterAdd={addPlayer} onRosterDelete={deletePlayer}/>
-
         <div className="pill-bar" style={{justifyContent:'center'}}>
           {menuOpen?(
-            <>
-              <button className="icon-btn" onClick={()=>{setMenuOpen(false);setSettings(false);}}>
-                <span style={{fontSize:14,color:'rgba(255,255,255,0.6)'}}>✕</span>
-              </button>
-
-              {/* Sport pill */}
-              <div className="pill-selector">
+            <div className="menu-card">
+              {/* Sports row */}
+              <div className="menu-row">
                 {SPORTS.map(s=>(
                   <button key={s.id} className={`sport-btn${sport===s.id?' active':''}`}
                     onClick={()=>handleSportSelect(s.id)}>
@@ -1113,9 +1104,9 @@ function App(){
                   </button>
                 ))}
               </div>
-
-              {/* Mode tabs */}
-              <div className="mode-tabs">
+              <div className="menu-divider"/>
+              {/* Mode row */}
+              <div className="menu-row">
                 {MODES.map(m=>(
                   <button key={m.id} className={`mode-tab${mode===m.id?' active':''}`}
                     onClick={()=>{setMode(m.id);setMenuOpen(false);}}>
@@ -1124,12 +1115,18 @@ function App(){
                   </button>
                 ))}
               </div>
-
-              <button className={`icon-btn${settingsOpen?' active-gear':''}`}
-                onClick={()=>setSettings(v=>!v)}>
-                <span>⚙️</span>
-              </button>
-            </>
+              <div className="menu-divider"/>
+              {/* Actions row */}
+              <div className="menu-actions">
+                <button className="icon-btn" onClick={()=>{setMenuOpen(false);setSettings(false);}}>
+                  <span style={{fontSize:14,color:'rgba(255,255,255,0.6)'}}>✕</span>
+                </button>
+                <button className={`icon-btn${settingsOpen?' active-gear':''}`}
+                  onClick={()=>setSettings(v=>!v)}>
+                  <span>⚙️</span>
+                </button>
+              </div>
+            </div>
           ):(
             <div className="pill-collapsed" onClick={()=>setMenuOpen(true)}>
               <span className="pill-emoji">{sportData.emoji}</span>
